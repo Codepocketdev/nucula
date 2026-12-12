@@ -1,3 +1,4 @@
+#include <cstdlib>
 #include "commands.h"
 #include "console.h"
 #include "wallet.hpp"
@@ -525,6 +526,68 @@ static void cmd_melt(const char *arg)
     ui_refresh();
 }
 
+static void cmd_pending(const char *arg)
+{
+    // Read-only: print each stashed token. Nothing is removed.
+    wallet_store_guard guard;
+    (void)arg;
+
+    int total = 0;
+    for (int i = 0; i < MAX_MINTS; i++) {
+        auto *w = wallet_store_get(i);
+        if (!w || w->pending_count() == 0) continue;
+        std::vector<std::string> items;
+        if (!w->list_pending_tokens(items)) {
+            console_printf("[%d] error: could not read the pending queue\r\n", i);
+            continue;
+        }
+        for (size_t k = 0; k < items.size(); k++) {
+            console_printf("[%d] pending %d:\r\n", i, (int)k);
+            console_print(items[k].c_str());
+            console_print("\r\n");
+            total++;
+        }
+    }
+    if (total == 0)
+        console_print("nothing pending\r\n");
+    else
+        console_printf("%d pending token(s) listed; they stay on the device\r\n", total);
+}
+
+static void cmd_pendingclear(const char *arg)
+{
+    // Destructive. The count must equal the number of stashed tokens right
+    // now, so a token that arrived after you exported cannot be erased.
+    wallet_store_guard guard;
+
+    int total = 0;
+    for (int i = 0; i < MAX_MINTS; i++) {
+        auto *w = wallet_store_get(i);
+        if (w) total += w->pending_count();
+    }
+    char *end = nullptr;
+    long expected = (arg && arg[0]) ? strtol(arg, &end, 10) : -1;
+    if (!arg || !arg[0] || (end && *end != '\0') || expected != total) {
+        console_printf("usage: pendingclear <count>. %d token(s) are pending; "
+                       "run 'pending', save the output, then pass that number\r\n",
+                       total);
+        return;
+    }
+    if (total == 0) {
+        console_print("nothing pending\r\n");
+        return;
+    }
+    for (int i = 0; i < MAX_MINTS; i++) {
+        auto *w = wallet_store_get(i);
+        if (!w || w->pending_count() == 0) continue;
+        if (!w->clear_pending_tokens()) {
+            console_printf("[%d] error: clear failed; tokens may remain\r\n", i);
+            return;
+        }
+    }
+    console_printf("cleared %d pending token(s)\r\n", total);
+}
+
 static void cmd_stickup(const char *arg)
 {
     wallet_store_guard guard;
@@ -605,4 +668,6 @@ void commands_wallet_register(void)
     console_register_cmd("claim",   cmd_claim,    "claim <quote_id> [m=|w=]");
     console_register_cmd("melt",    cmd_melt,     "melt <request> [u=|m=|a=|w=]");
     console_register_cmd("stickup", cmd_stickup,  "drain wallet into v4 tokens");
+    console_register_cmd("pending", cmd_pending,  "list stashed tokens (read-only)");
+    console_register_cmd("pendingclear", cmd_pendingclear, "pendingclear <count> - erase stashed tokens after export");
 }

@@ -71,6 +71,19 @@ bool nucula_pure_selftests()
                s.tags[0][1] == "SIG_INPUTS" &&
                !cashu::parse_nut10_secret("deadbeef", raw));
     }
+    { // locked-output secret: the builder's output parses back, bad input is refused
+        const std::string pk = "02" + std::string(64, 'a');
+        const std::string nonce(64, 'b');
+        std::string built = cashu::build_p2pk_secret(nonce, pk);
+        cashu::NUT10Secret s;
+        bool parsed = !built.empty() &&
+                      cashu::parse_nut10_secret(built.c_str(), s);
+        expect("p2pk secret build",
+               parsed && s.kind == "P2PK" && s.nonce == nonce && s.data == pk &&
+               s.tags.empty() &&
+               cashu::build_p2pk_secret(nonce, "04" + std::string(64, 'a')).empty() &&
+               cashu::build_p2pk_secret("zz", pk).empty());
+    }
     { // V4 (CBOR) token round-trip — the NFC hot path had no coverage
         cashu::Token t;
         t.mint = "https://mint.example";

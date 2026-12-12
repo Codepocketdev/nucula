@@ -1,3 +1,5 @@
+#include "collector_config.h"
+#include "nut10.hpp"
 #include "nfc.hpp"
 #include "console.h"
 #include "task_config.h"
@@ -74,7 +76,21 @@ static int redeem_or_stash_token(const std::string &token_str,
         ESP_LOGW(TAG, "payer sent %s, request asked for %s — accepting",
                  token.unit.c_str(), expected_unit);
 
+#ifdef NUCULA_COLLECTOR_PUBKEY
+    // Collector build: never swap. Accept only proofs locked to the owner key,
+    // and stash them for export.
+    for (const auto &pr : token.proofs) {
+        cashu::NUT10Secret ls;
+        if (!cashu::parse_nut10_secret(pr.secret.c_str(), ls) ||
+            ls.kind != "P2PK" || ls.data != NUCULA_COLLECTOR_PUBKEY) {
+            ESP_LOGE(TAG, "collector: proof not locked to the owner key, refusing");
+            return -1;
+        }
+    }
+    if (true) {
+#else
     if (!wifi_is_connected()) {
+#endif
         // Offline: only accept a token from a mint we already hold keysets
         // for. Verifying the proofs' DLEQ (NUT-12) requires that mint's
         // public keys; without them a forged token is indistinguishable from
@@ -87,6 +103,21 @@ static int redeem_or_stash_token(const std::string &token_str,
                      token.mint.c_str());
             return -1;
         }
+#ifdef NUCULA_COLLECTOR_PUBKEY
+        // This terminal cannot swap, so the proofs' DLEQ is its only defence
+        // against fake ecash at tap time. Require one, with the blinding
+        // factor, on every proof, and verify it against the cached keyset.
+        for (const auto &pr : token.proofs) {
+            if (!pr.dleq || !pr.dleq->r) {
+                ESP_LOGE(TAG, "collector: proof without a verifiable DLEQ, refusing");
+                return -1;
+            }
+        }
+        if (!w->verify_tap_dleq(token.proofs)) {
+            ESP_LOGE(TAG, "collector: DLEQ verification failed, refusing");
+            return -1;
+        }
+#endif
         if (!w->stash_pending_token(token_str)) {
             ESP_LOGE(TAG, "pending: stash failed");
             return -1;
@@ -172,7 +203,20 @@ static void nfc_task(void *arg)
     // Offline-receive: ask the sender to lock the proofs to our P2PK pubkey
     // so we can swap them once WiFi returns. Online we skip the lock for
     // privacy (single static key would link receives).
+#ifdef NUCULA_COLLECTOR_PUBKEY
+    {
+        // Collector build: every payment is locked to the owner's key. This
+        // device holds no spending key and never creates one.
+        cashu::NUT10Option copt;
+        copt.kind = "P2PK";
+        copt.data = NUCULA_COLLECTOR_PUBKEY;
+        req.nut10 = std::move(copt);
+        ESP_LOGI(TAG, "collector: requesting P2PK lock to the owner key");
+    }
+    if (false) {
+#else
     if (!wifi_is_connected() && cashu::Wallet::ensure_p2pk_keypair(wallet_store_ctx())) {
+#endif
         cashu::NUT10Option opt;
         opt.kind = "P2PK";
         opt.data = cashu::Wallet::p2pk_pubkey_hex();

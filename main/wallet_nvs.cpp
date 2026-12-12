@@ -392,6 +392,39 @@ bool Wallet::list_pending_tokens(std::vector<std::string>& out)
     return true;
 }
 
+bool Wallet::clear_pending_tokens()
+{
+    // Erase every stashed token for this slot. Only called after the owner
+    // has exported them; the console command checks the expected count first.
+    Nvs nvs(NVS_READWRITE);
+    if (!nvs.ok()) {
+        ESP_LOGE(TAG, "pending: nvs_open failed");
+        return false;
+    }
+    for (int i = 0; i < PEND_MAX; i++) {
+        char ik[16];
+        pend_item_key(ik, sizeof(ik), nvs_slot_, i);
+        esp_err_t e = nvs_erase_key(nvs.get(), ik);
+        if (e != ESP_OK && e != ESP_ERR_NVS_NOT_FOUND) {
+            ESP_LOGE(TAG, "pending: erase failed: %s", esp_err_to_name(e));
+            return false;
+        }
+    }
+    char ck[16];
+    pend_count_key(ck, sizeof(ck), nvs_slot_);
+    esp_err_t e = nvs_erase_key(nvs.get(), ck);
+    if (e != ESP_OK && e != ESP_ERR_NVS_NOT_FOUND) {
+        ESP_LOGE(TAG, "pending: erase count failed: %s", esp_err_to_name(e));
+        return false;
+    }
+    if (nvs_commit(nvs.get()) != ESP_OK) {
+        ESP_LOGE(TAG, "pending: commit failed");
+        return false;
+    }
+    ESP_LOGI(TAG, "pending: cleared slot %d", nvs_slot_);
+    return true;
+}
+
 bool Wallet::drain_pending_tokens(int& accepted, int& failed)
 {
     accepted = 0;

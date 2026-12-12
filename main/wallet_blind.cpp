@@ -17,7 +17,8 @@ namespace cashu {
 
 bool Wallet::generate_outputs(const std::vector<int>& amounts,
                               const std::string& keyset_id,
-                              BlindingData& out)
+                              BlindingData& out,
+                              const char* lock_pubkey_hex)
 {
     out.outputs.clear();
     out.secrets.clear();
@@ -64,6 +65,14 @@ bool Wallet::generate_outputs(const std::vector<int>& amounts,
         char secret_hex[65];
         bytes_to_hex(secret_bytes, 32, secret_hex);
         std::string secret(secret_hex);
+        if (lock_pubkey_hex) {
+            // lock this output to the given key (NUT-10 / NUT-11 P2PK)
+            secret = build_p2pk_secret(secret_hex, lock_pubkey_hex);
+            if (secret.empty()) {
+                ESP_LOGE(TAG, "generate_outputs: bad lock key");
+                return false;
+            }
+        }
 
         char r_hex[65];
         bytes_to_hex(r_bytes, 32, r_hex);

@@ -44,3 +44,29 @@ bool parse_nut10_secret(const std::string& s, NUT10Secret& out)
 }
 
 } // namespace cashu
+
+
+namespace cashu {
+
+static bool p2pk_lower_hex(char c)
+{
+    return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
+}
+
+std::string build_p2pk_secret(const std::string& nonce_hex,
+                              const std::string& owner_pubkey_hex)
+{
+    if (nonce_hex.size() != 64 || owner_pubkey_hex.size() != 66)
+        return std::string();
+    if (owner_pubkey_hex[0] != '0' ||
+        (owner_pubkey_hex[1] != '2' && owner_pubkey_hex[1] != '3'))
+        return std::string();
+    for (char c : nonce_hex)
+        if (!p2pk_lower_hex(c)) return std::string();
+    for (char c : owner_pubkey_hex)
+        if (!p2pk_lower_hex(c)) return std::string();
+    return std::string("[\"P2PK\",{\"nonce\":\"") + nonce_hex +
+           "\",\"data\":\"" + owner_pubkey_hex + "\",\"tags\":[]}]";
+}
+
+} // namespace cashu

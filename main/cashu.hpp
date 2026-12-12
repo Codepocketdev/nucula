@@ -207,6 +207,11 @@ struct NUT10Secret {
     std::vector<std::vector<std::string>> tags;
 };
 
+// Build a compact NUT-10 P2PK secret locked to a 33-byte hex pubkey.
+// nonce_hex: 64 lowercase hex chars. Returns "" on bad input.
+std::string build_p2pk_secret(const std::string& nonce_hex,
+                              const std::string& owner_pubkey_hex);
+
 // NUT-18: Payment request
 struct PaymentRequest {
     std::optional<std::string> payment_id;

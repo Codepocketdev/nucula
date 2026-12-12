@@ -1,3 +1,4 @@
+#include "collector_config.h"
 #include <esp_log.h>
 #include "task_config.h"
 #include <esp_random.h>
@@ -37,6 +38,11 @@
 // next reconnect.
 static void wifi_drain_task(void *)
 {
+#ifdef NUCULA_COLLECTOR_PUBKEY
+    // Collector build: no spending key, so it never swaps stashed tokens.
+    vTaskDelete(NULL);
+    return;
+#endif
     EventGroupHandle_t eg = wifi_get_event_group();
     for (;;) {
         xEventGroupWaitBits(eg, WIFI_CONNECTED_BIT,

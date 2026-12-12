@@ -64,7 +64,8 @@ public:
 
     bool generate_outputs(const std::vector<int>& amounts,
                           const std::string& keyset_id,
-                          BlindingData& out);
+                          BlindingData& out,
+                          const char* lock_pubkey_hex = nullptr);
 
     bool unblind_signatures(const std::vector<BlindSignature>& signatures,
                             const BlindingData& blinding,
@@ -86,6 +87,10 @@ public:
     bool list_pending_tokens(std::vector<std::string>& out);
     bool drain_pending_tokens(int& accepted, int& failed);
     int  pending_count() const;
+    bool clear_pending_tokens();
+    // Used by the collector build at tap time (wraps the private DLEQ check).
+    bool verify_tap_dleq(const std::vector<Proof>& proofs) const
+    { return verify_forwarded_dleq(proofs); }
 
     // NUT-04: Mint tokens, method-generic (bolt11/NUT-23, custom methods
     // per nuts PR#382). `unit` and `method` must pass unit_token_valid();
