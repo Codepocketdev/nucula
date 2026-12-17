@@ -78,11 +78,17 @@ static int redeem_or_stash_token(const std::string &token_str,
 
 #ifdef NUCULA_COLLECTOR_PUBKEY
     // Collector build: never swap. Accept only proofs locked to the owner key,
+    // with no tags (a pubkeys or locktime tag could let the payer re-spend),
     // and stash them for export.
+    if (token.proofs.empty()) {
+        ESP_LOGE(TAG, "collector: token has no proofs, refusing");
+        return -1;
+    }
     for (const auto &pr : token.proofs) {
         cashu::NUT10Secret ls;
         if (!cashu::parse_nut10_secret(pr.secret.c_str(), ls) ||
-            ls.kind != "P2PK" || ls.data != NUCULA_COLLECTOR_PUBKEY) {
+            ls.kind != "P2PK" || ls.data != NUCULA_COLLECTOR_PUBKEY ||
+            !ls.tags.empty()) {
             ESP_LOGE(TAG, "collector: proof not locked to the owner key, refusing");
             return -1;
         }

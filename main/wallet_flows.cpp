@@ -1,3 +1,4 @@
+#include "collector_config.h"
 #include "wallet.hpp"
 #include "wallet_internal.hpp"
 #include "cashu_json.hpp"
@@ -499,8 +500,14 @@ bool Wallet::verify_forwarded_dleq(const std::vector<Proof>& inputs) const
                      p.id.c_str(), (int)i);
             return false;
         }
-        if (!suite->has_dleq)
+        if (!suite->has_dleq) {
+#ifdef NUCULA_COLLECTOR_PUBKEY
+            ESP_LOGE(TAG, "collector: scheme has no DLEQ, refusing proof[%d]", (int)i);
+            return false;
+#else
             continue;  // scheme carries no DLEQ to verify
+#endif
+        }
         const size_t plen = suite->pubkey_len;
         if (plen > CASHU_MAX_POINT_LEN)
             return false;

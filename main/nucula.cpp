@@ -166,7 +166,9 @@ extern "C" void app_main(void)
 #endif
 
     cashu::Wallet::load_seed();
+#ifndef NUCULA_COLLECTOR_PUBKEY
     cashu::Wallet::ensure_p2pk_keypair(wallet_store_ctx());
+#endif
     // Warm the cache before the keypad/UI tasks exist so later reads
     // from other tasks never hit the lazy NVS load.
     cashu::Wallet::default_unit();
